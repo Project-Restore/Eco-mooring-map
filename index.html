@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Global map of eco-mooring projects</title>
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@2.0.0-beta.3/dist/leaflet.css">
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@next/dist/MarkerCluster.css">
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@next/dist/MarkerCluster.Default.css">
+	<script type="importmap">
+	{"imports": {
+		"leaflet": "https://cdn.jsdelivr.net/npm/leaflet@2.0.0-beta.3/dist/leaflet.js",
+		"leaflet.markercluster": "https://cdn.jsdelivr.net/npm/leaflet.markercluster@next/dist/leaflet.markercluster.js"
+	}}
+	</script>
+	<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+	<style>
+		body { margin: 0; }
+		#map { height: 100vh; }
+
+		/* ---- Title box ---- */
+		.map-title {
+		  position: fixed;
+		  top: 12px;
+		  left: 60px;
+		  width: 420px;
+		  max-width: calc(100% - 80px);
+		  max-height: calc(100% - 40px);
+		  overflow-y: auto;
+		  z-index: 1000;
+		  background: rgba(255, 255, 255, 0.95);
+		  padding: 12px 16px;
+		  border-radius: 8px;
+		  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+		  font-family: Arial, sans-serif;
+		  font-size: 13px;
+		  line-height: 1.45;
+		  color: #222;
+		}
+		.map-title h1 {
+		  margin: 0 0 8px;
+		  font-size: 22px;
+		  font-weight: bold;
+		  line-height: 1.2;
+		}
+		.map-title p { margin: 0 0 8px; }
+		.map-title h2 { margin: 10px 0 4px; font-size: 14px; }
+		.map-title ul { margin: 0; padding-left: 18px; }
+		.map-title summary { cursor: pointer; font-size: 12px; color: #555; margin-bottom: 8px; }
+
+
+/* ---- Filters ---- */
+		#filters {
+		  position: fixed;
+		  top: 12px;
+		  right: 12px;
+		  z-index: 1001;
+		  display: flex;
+		  flex-direction: column;
+		  gap: 6px;
+		  background: rgba(255, 255, 255, 0.95);
+		  padding: 8px 12px;
+		  border-radius: 8px;
+		  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+		  font-family: Arial, sans-serif;
+		  font-size: 13px;
+		}
+		#filters label { display: flex; justify-content: space-between; gap: 8px; }
+		#filters select { max-width: 200px; }
+
+		/* Narrow screens: filters move to the bottom so they don't cover the title box */
+		@media (max-width: 750px) {
+		  #filters { top: auto; right: auto; bottom: 30px; left: 10px; }
+		  .map-title { max-height: 55%; }
+		}
+
+
+		/* ---- Popup content ---- */
+		.popup-links { margin-top: 6px; }
+		.popup-links a { display: block; }
+	</style>
+</head>
+<body>
+<div id="filters">
+  <p class="filter-help"><strong>Filter the map:</strong><br>Tick to filter. Untick all to reset.</p>
+  <details><summary>Country</summary><div class="options" id="countryFilter"></div></details>
+  <details><summary>Use category</summary><div class="options" id="useFilter"></div></details>
+  <details><summary>Habitat</summary><div class="options" id="habitatFilter"></div></details>
+</div>
+
+	
+	<div id="map"></div>
+
+	<!-- Title box -->
+	<div class="map-title">
+	  <h1>Global map of environmentally friendly mooring projects</h1>
+
+	  <details open>
+
+	   <summary>Show / hide 
+		info</summary>
+
+	    <h2>What is an eco-mooring?</h2>
+	    <p>
+	      A mooring is a fixed point on the seabed where a boat can tie up instead of dropping anchor.
+	      Traditional moorings use a heavy block and a long chain. As the boat swings with the wind and
+	      tide, the chain drags across the seafloor. It scrapes away seagrass and other sea life, leaving
+	      bare circles you can see from the air.
+	    </p>
+	    <p>
+	      An <strong>eco-mooring</strong> is also fixed to the seabed, but its line stays off the seafloor.
+	      It often uses a stretchy or floating line and an anchor that screws into the seabed. This
+	      protects the seagrass and reefs underneath.
+	    </p>
+	    <p>
+	      Eco-moorings go by other names too: environmentally friendly moorings (EFMs), seagrass-friendly
+	      moorings, advanced mooring systems (UK) or conservation moorings (US).
+	    </p>
+
+	    <h2>About this map</h2>
+	    <p>
+	      This map shows where eco-moorings have been installed around the world to replace
+	      block-and-chain moorings. We hope the map helps boaters, mooring owners, installers,
+	      manufacturers, managers and researchers learn from each other's experience.
+	    </p>
+	    <p>
+	      The map was compiled by Dr Madelaine Langley as part of a University of Technology Sydney
+	      project led by Dr Carla Sbrocchi. It is hosted by
+	      <a href="https://projectrestore.sims.org.au/" target="_blank" rel="noopener">Project Restore</a>
+	      at the Sydney Institute of Marine Science. The information comes from published reports and
+	      websites and represents our current understanding as of December 2026. To find out more about a
+	      project, contact its project lead (details are in each pin). If anything is wrong or missing,
+	      please let us know at carla.sbrocchi@uts.edu.au.
+	    </p>
+
+	    <h2>How to use the map</h2>
+	    <ul>
+	      <li>Each pin marks the general location of an environmentally friendly mooring project, not the exact mooring unit coordinates.</li>
+	      <li>Click a pin to open a pop-up with details of that project and a link to the further information we have collated.</li>
+	      <li>Zoom in (scroll or click a cluster) to split clustered pins into individual projects.</li>
+	    </ul>
+		<p><a href="mooring_data.csv" download="eco_mooring_projects.csv">Download the map data (CSV)</a></p>
+	  </details>
+	</div>
+
+	<script type="module">
+	import { LeafletMap, TileLayer, Marker } from 'leaflet';
+	import { MarkerClusterGroup } from 'leaflet.markercluster';
+	const map = new LeafletMap('map').setView([20, 0], 2);
+	map.setMinZoom(2);
+
+	new TileLayer('https://tiles.stadiamaps.com/tiles/alidade_satellite/{z}/{x}/{y}{r}.jpg', {
+    maxZoom: 20,
+    attribution: '&copy; CNES, Distribution Airbus DS, &copy; Airbus DS, &copy; PlanetObserver (Contains Copernicus Data) | &copy; <a href="https://stadiamaps.com/">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+}).addTo(map);
+
+	const cluster = new MarkerClusterGroup({
+	    zoomToBoundsOnClick: false,
+	    spiderfyOnEveryZoom: true
+	});
+
+	// ---- Helpers ----
+	const esc = s => String(s).replace(/[&<>"']/g, c => (
+	    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+	));
+	const clean = v => (v === undefined || v === null) ? '' : String(v).trim();
+	const hasLink = h => /link/i.test(h);
+	// "Owner (brief)" -> "Owner", "Row_name (key to ...)" -> "Row name", "Use category" stays
+	const labelFor = h => h.replace(/\(.*?\)/g, '').replace(/_/g, ' ').trim();
+	const toUrl = u => /^https?:\/\//i.test(u) ? u : 'https://' + u;
+
+	// Columns shown as the popup heading (not repeated in the body)
+	const HEADING_COLS = ['Locality', 'Province', 'Country'];
+	const SKIP_COLS = ['Latitude',	'Longitude', 'Row_name (key to Chain-to-EFM tab)'];
+
+	function buildPopup(row, headers) {
+	    const heading = HEADING_COLS.map(h => clean(row[h])).filter(Boolean).join(', ');
+	    let html = heading ? `<b>${esc(heading)}</b>` : '';
+
+	    const links = [];
+	    headers.forEach((h, i) => {
+	        if (SKIP_COLS.includes(h) || HEADING_COLS.includes(h)) return;
+	        const val = clean(row[h]);
+
+	        if (hasLink(h)) {
+	            // A 'link' column whose right-hand neighbour is also a 'link' column
+	            // is just the title for that link, so it is not shown on its own.
+	            const next = headers[i + 1];
+	            if (next && hasLink(next)) return;
+
+	            // Otherwise this is the URL column; the title is the column to its left.
+	            const prev = headers[i - 1];
+	            const title = (prev && hasLink(prev)) ? clean(row[prev]) : '';
+	            if (!val) {
+	                if (title) links.push(esc(title)); // title but no URL: show as plain text
+	                return;
+	            }
+	            links.push(`<a href="${esc(toUrl(val))}" target="_blank" rel="noopener">${esc(title || val)}</a>`);
+	            return;
+	        }
+
+	        if (!val) return; // skip empty cells
+	        html += `<br><b>${esc(labelFor(h))}:</b> ${esc(val)}`;
+	    });
+
+	    if (links.length) {
+	        html += `<div class="popup-links">${links.join('')}</div>`;
+	    }
+	    return html;
+	}
+
+
+// ---- Filters ----
+// CSV column name -> id of its tickbox list
+const FILTERS = { 'Country': 'countryFilter', 'Use category': 'useFilter', 'Habitat': 'habitatFilter' };
+const allMarkers = [];
+
+function applyFilters() {
+    const matches = allMarkers.filter(({ row }) =>
+        Object.entries(FILTERS).every(([col, id]) => {
+            const ticked = [...document.querySelectorAll(`#${id} input:checked`)].map(box => box.value);
+            return ticked.length === 0 || ticked.includes(clean(row[col]));
+        })
+    );
+    cluster.clearLayers();
+    matches.forEach(({ marker }) => cluster.addLayer(marker));
+}
+
+function setUpFilters() {
+    Object.entries(FILTERS).forEach(([col, id]) => {
+        const list = document.getElementById(id);
+        const values = [...new Set(allMarkers.map(m => clean(m.row[col])).filter(Boolean))].sort();
+        values.forEach(v => {
+            const label = document.createElement('label');
+            const box = document.createElement('input');
+            box.type = 'checkbox';
+            box.value = v;
+            box.addEventListener('change', applyFilters);
+            label.append(box, ' ' + v);
+            list.append(label);
+        });
+    });
+    applyFilters();
+}
+
+	fetch('mooring_data.csv')
+	    .then(response => response.text())
+	    .then(csv => {
+	        const results = Papa.parse(csv, {
+	            header: true,
+	            skipEmptyLines: true,
+	            transformHeader: h => h.trim()
+	        });
+	        const headers = results.meta.fields;
+
+	        results.data.forEach(row => {
+	            const lat = parseFloat(row['Latitude']);
+	            const lng = parseFloat(row['Longitude']);
+	            if (isNaN(lat) || isNaN(lng)) return; // skip rows without usable coordinates
+
+	            const marker = new Marker([lat, lng]);
+				marker.bindPopup(buildPopup(row, headers), { maxHeight: 300 });
+	            allMarkers.push({ marker, row });
+	        });
+	        setUpFilters();
+	        map.addLayer(cluster);
+	    });
+	</script>
+</body>
+</html>
